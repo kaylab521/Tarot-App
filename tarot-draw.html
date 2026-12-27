@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Card Tarot Spread</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Nunito:wght@400;700&display=swap">
+<style>
+  /* Design tokens: change the look of the app here */
+  :root {
+    /* Text and accents */
+    --ink: #F5F0FF;
+    --ink-soft: #C9BDE8;
+    --accent: #B39AFF;            /* selected card, keyboard focus */
+    --error: #FF91AD;
+
+    /* Backgrounds and borders */
+    --page: linear-gradient(170deg, #17102B 0%, #281640 52%, #120D20 100%);
+    --panel-bg: rgba(61, 43, 91, .72);
+    --panel-border: rgba(225, 213, 255, .18);
+    --empty-bg: rgba(126, 91, 166, .16);
+    --empty-border: #9A82C8;
+    --button-bg: #8065B5;
+    --button-bg-hover: #9476C7;
+    --button-bg-pressed: #6E569E;
+
+    /* Type */
+    --font-heading: 'Cormorant Garamond', serif;
+    --font-body: Nunito, sans-serif;
+    --text-sm: 13px;
+    --text-md: 15px;
+    --text-lg: 16px;
+    --heading-md: 22px;
+    --heading-lg: 30px;
+
+    /* Spacing */
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 20px;
+    --space-xl: 28px;
+
+    /* Corners */
+    --radius-sm: 8px;
+    --radius-lg: 20px;
+    --radius-pill: 24px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font: 400 var(--text-md)/1.5 var(--font-body);
+    color: var(--ink);
+    background: var(--page) fixed;
+  }
+  main {
+    max-width: 390px;
+    margin: 0 auto;
+    padding: var(--space-xl) var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+  header { text-align: center; }
+  h1, h2 { font-family: var(--font-heading); font-weight: 600; margin: 0; line-height: 1.1; }
+  h1 { font-size: var(--heading-lg); }
+  h2 { font-size: var(--heading-md); }
+  p { margin: 0; }
+
+  .status { font-size: var(--text-sm); color: var(--ink-soft); }
+  .status.error { font-weight: 700; color: var(--error); }
+
+  /* Spread: one card on top, two below */
+  .spread { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg) var(--space-md); justify-items: center; }
+  .position { width: 140px; text-align: center; }
+  .position:first-child { grid-column: 1 / -1; }
+  .position small { display: block; font-size: var(--text-sm); color: var(--ink-soft); margin-bottom: var(--space-sm); }
+
+  .card {
+    width: 132px;
+    min-height: 250px;
+    padding: var(--space-sm);
+    border: 2px dashed var(--empty-border);
+    border-radius: var(--radius-lg);
+    background: var(--empty-bg);
+    color: var(--ink);
+    font: 700 var(--text-sm)/1.3 var(--font-body);
+  }
+  /* Once drawn, a card is just its picture with the name underneath */
+  .card:enabled { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+  .card[aria-expanded="true"] img { box-shadow: 0 0 0 3px var(--accent); }
+  .card img { display: block; width: 100%; height: auto; aspect-ratio: 7 / 12; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: var(--space-sm); }
+  .card.reversed img { transform: rotate(180deg); }
+  .card .orientation { display: block; font-weight: 400; color: var(--ink-soft); }
+
+  .panel {
+    padding: var(--space-lg);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius-lg);
+    background: var(--panel-bg);
+  }
+  .panel p { margin-top: var(--space-sm); }
+
+  .button {
+    min-height: 48px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--button-bg);
+    color: var(--ink);
+    font: 700 var(--text-lg) var(--font-body);
+    cursor: pointer;
+  }
+  .button:disabled { opacity: .6; cursor: default; }
+
+  /* A quieter button that is only text */
+  .text-button {
+    align-self: center;
+    min-height: 44px;
+    margin-top: calc(-1 * var(--space-md));
+    padding: 0 var(--space-lg);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink-soft);
+    font: 700 var(--text-md) var(--font-body);
+    cursor: pointer;
+  }
+  .text-button:disabled { opacity: .6; cursor: default; }
+
+  /* Hover is only for devices with a mouse, so it doesn't stick after a tap */
+  @media (hover: hover) {
+    .card:enabled:hover { transform: translateY(-4px); }
+    .button:enabled:hover { background: var(--button-bg-hover); }
+    .text-button:enabled:hover { text-decoration: underline; }
+  }
+  .card:enabled:active { transform: scale(.97); }
+  .button:enabled:active { background: var(--button-bg-pressed); }
+  .text-button:enabled:active { color: var(--ink); }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  /* Animate only for people who haven't asked their device to reduce motion */
+  @media (prefers-reduced-motion: no-preference) {
+    .card, .button { transition: transform .15s ease, background-color .15s ease; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Three Card Tarot Spread</h1>
+    <p class="status" id="status" role="status">See what the cards have in store for you</p>
+  </header>
+
+  <section class="spread" aria-label="Your spread">
+    <div class="position">
+      <h2>You Now</h2><small>Where you stand</small>
+      <button class="card" disabled aria-expanded="false" aria-controls="meaning">Not drawn yet</button>
+    </div>
+    <div class="position">
+      <h2>The Lesson</h2><small>What you’re learning</small>
+      <button class="card" disabled aria-expanded="false" aria-controls="meaning">Not drawn yet</button>
+    </div>
+    <div class="position">
+      <h2>Next Action</h2><small>Your best next step</small>
+      <button class="card" disabled aria-expanded="false" aria-controls="meaning">Not drawn yet</button>
+    </div>
+  </section>
+
+  <!-- Hidden until someone taps a card -->
+  <section class="panel" id="meaning" aria-live="polite" hidden>
+    <h2 id="meaning-title"></h2>
+    <p id="meaning-text"></p>
+  </section>
+
+  <!-- Hidden until the cards are drawn -->
+  <section class="panel" id="overview" aria-labelledby="overview-title" hidden>
+    <h2 id="overview-title">Your Reading</h2>
+    <p id="overview-text"></p>
+  </section>
+
+  <button class="button" id="draw">Draw three cards</button>
+  <!-- Hidden until there is something to reset -->
+  <button class="text-button" id="reset" hidden>Reset</button>
+</main>
+
+<script>
+// ---------- 1. THE ADDRESS ----------
+// The same URL you pasted into Chrome.
+const API_URL = 'https://tarotapi.dev/api/v1/cards/random?n=3';
+
+// How often a card lands upside down: 0 is never, 0.5 is half the time, 1 is always.
+const REVERSED_CHANCE = 0.1;
+
+// The API names these cards differently from the art, so we use the art's names.
+const ART_NAMES = {
+  ar08: 'Strength',            // API: "Fortitude"
+  ar10: 'Wheel of Fortune',    // API: "Wheel Of Fortune"
+  ar20: 'Judgement'            // API: "The Last Judgment"
+};
+
+const drawButton   = document.querySelector('#draw');
+const resetButton  = document.querySelector('#reset');
+const statusText   = document.querySelector('#status');
+const cardButtons  = document.querySelectorAll('.card');
+const meaningBox   = document.querySelector('#meaning');
+const meaningTitle = document.querySelector('#meaning-title');
+const meaningText  = document.querySelector('#meaning-text');
+const overviewBox  = document.querySelector('#overview');
+const overviewText = document.querySelector('#overview-text');
+
+// Remember the starting text so Reset can put it back.
+const START_STATUS = statusText.textContent;
+const START_DRAW   = drawButton.textContent;
+const START_CARD   = cardButtons[0].textContent;
+
+
+// ---------- 2. THE REQUEST ----------
+async function drawCards() {
+  drawButton.disabled = true;
+  resetButton.disabled = true;
+  showStatus('Drawing your cards…');
+
+  try {
+    // fetch() sends a GET request. "await" means: pause here until the API answers.
+    const response = await fetch(API_URL);
+
+    // response.ok is true for success codes such as 200, and false for 404 or 500.
+    if (!response.ok) throw new Error('Status code ' + response.status);
+
+    // Turn the JSON text into data we can use. It has the shape you saw:
+    // { nhits: 3, cards: [ {...}, {...}, {...} ] }
+    const data = await response.json();
+    console.log('The API sent back:', data);
+
+    showCards(data.cards);
+    showStatus('Your reading is below. Tap a card for its full meaning.');
+  } catch (error) {
+    console.error(error);
+    showStatus('We couldn’t reach the deck. Please try again.', true);
+  }
+
+  drawButton.disabled = false;
+  resetButton.disabled = false;
+}
+
+
+// ---------- 3. THE SCREEN ----------
+// Updates the line under the title. Errors get their own style.
+function showStatus(message, isError = false) {
+  statusText.textContent = message;
+  statusText.classList.toggle('error', isError);
+}
+
+// Your design decision: the name goes on the card...
+function showCards(cards) {
+  meaningBox.hidden = true;
+
+  cards.forEach((card, i) => {
+    const button = cardButtons[i];
+    card.name = ART_NAMES[card.name_short] || card.name;
+
+    // The API doesn't pick a direction, so we decide here, once per drawn card.
+    const isReversed = Math.random() < REVERSED_CHANCE;
+
+    card.isReversed = isReversed;                   // remembered for the overview
+    button.classList.toggle('reversed', isReversed);
+    button.innerHTML = cardArt(card.name_short);    // <-- the "name_short" field
+    button.append(card.name);                       // <-- the "name" field
+    if (isReversed) {
+      button.insertAdjacentHTML('beforeend', ' <span class="orientation">Reversed</span>');
+    }
+    button.disabled = false;
+    button.setAttribute('aria-expanded', 'false');
+    button.onclick = () => toggleMeaning(button, card, isReversed);
+  });
+
+  overviewText.textContent = writeOverview(cards);
+  overviewBox.hidden = false;
+  drawButton.textContent = 'Draw again';
+  resetButton.hidden = false;
+}
+
+// Puts the page back to how it looked before the first draw.
+function resetSpread() {
+  cardButtons.forEach(button => {
+    button.textContent = START_CARD;
+    button.disabled = true;
+    button.classList.remove('reversed');
+    button.setAttribute('aria-expanded', 'false');
+    button.onclick = null;
+  });
+  meaningBox.hidden = true;
+  overviewBox.hidden = true;
+  showStatus(START_STATUS);
+  drawButton.textContent = START_DRAW;
+
+  drawButton.focus();          // keeps keyboard users in place when Reset disappears
+  resetButton.hidden = true;
+}
+
+// ...and the meaning waits for a tap.
+function toggleMeaning(button, card, isReversed) {
+  const wasOpen = button.getAttribute('aria-expanded') === 'true';
+  cardButtons.forEach(b => b.setAttribute('aria-expanded', 'false'));
+
+  if (wasOpen) {
+    meaningBox.hidden = true;
+    return;
+  }
+  button.setAttribute('aria-expanded', 'true');
+  meaningTitle.textContent = isReversed ? card.name + ' (Reversed)' : card.name;
+  // The API sends both meanings: "meaning_up" for upright, "meaning_rev" for reversed.
+  meaningText.textContent = isReversed ? card.meaning_rev : card.meaning_up;
+  meaningBox.hidden = false;
+  // Skip the scrolling animation for people who have asked for reduced motion.
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  meaningBox.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+}
+
+
+// ---------- 4. THE OVERVIEW ----------
+// The overview is one sentence, built from one short phrase per card:
+//   "[You Now] while [The Lesson], and [Next Action]."
+// Each card has an upright line and a reversed line, with a phrase for each position.
+// To keep the sentence flowing, leave out commas, full stops, and starting capitals.
+const CARD_PHRASES = {
+  ar00: { upright:  ["stay open to adventure", "you learn to trust the leap", "say yes to something new"],
+          reversed: ["slow your steps", "you learn to look before leaping", "tend to what you’ve overlooked"] },
+  ar01: { upright:  ["trust your own skill", "you discover how capable you are", "put one talent to use"],
+          reversed: ["be patient with your doubts", "your confidence finds its footing", "practice before you perform"] },
+  ar02: { upright:  ["listen to your quiet voice", "the answer slowly reveals itself", "trust what you already sense"],
+          reversed: ["look beneath the surface", "you learn to hear yourself again", "ask one deeper question"] },
+  ar03: { upright:  ["let yourself bloom", "your care begins to bear fruit", "nurture something you love"],
+          reversed: ["give yourself some care", "tangled things come to light", "make up your mind gently"] },
+  ar04: { upright:  ["stand on solid ground", "you learn to lead yourself", "give your days some structure"],
+          reversed: ["loosen your grip", "you learn that softness is strength", "lead with kindness"] },
+  ar05: { upright:  ["lean on what you believe", "good guidance finds you", "ask someone wise for advice"],
+          reversed: ["stay true to yourself", "you learn that kindness has limits", "say no where you need to"] },
+  ar06: { upright:  ["follow your heart", "love shows you what matters", "choose what feels true"],
+          reversed: ["be honest about what fits", "you learn what love is not", "rethink one choice"] },
+  ar07: { upright:  ["keep your eyes on the road", "your determination pays off", "move forward with purpose"],
+          reversed: ["ease off the gas", "you learn which battles to skip", "let one argument go"] },
+  ar08: { upright:  ["be brave and gentle", "your quiet courage grows", "face one thing you’ve feared"],
+          reversed: ["be kind to your tired heart", "your strength slowly returns", "rest before you push again"] },
+  ar09: { upright:  ["make room for quiet", "solitude brings you clarity", "take an hour just for yourself"],
+          reversed: ["come out of hiding", "you learn you’re not alone", "let someone in"] },
+  ar10: { upright:  ["welcome the change", "luck turns in your direction", "seize the moment when it comes"],
+          reversed: ["enjoy all that you have", "you learn when enough is enough", "let go of the extra"] },
+  ar11: { upright:  ["stay fair and honest", "the truth finds its balance", "do the right thing"],
+          reversed: ["go easy on your judgments", "you learn to see both sides", "question one assumption"] },
+  ar12: { upright:  ["let yourself pause", "a new point of view appears", "look at things from another angle"],
+          reversed: ["think for yourself", "you learn what’s worth giving up", "step away from the crowd"] },
+  ar13: { upright:  ["let the old chapter close", "an ending makes room for you", "release what’s already over"],
+          reversed: ["be patient with change", "you learn how to let go", "take one small step forward"] },
+  ar14: { upright:  ["keep a gentle pace", "balance finds its way back", "choose the middle path"],
+          reversed: ["steady yourself", "you learn what throws you off balance", "put one priority first"] },
+  ar15: { upright:  ["notice what holds you", "you learn where your power lies", "loosen one old tie"],
+          reversed: ["look past the small worries", "you begin to see more clearly", "change one habit"] },
+  ar16: { upright:  ["breathe through the upheaval", "shaky things fall away", "rebuild on firmer ground"],
+          reversed: ["let the pressure ease", "you learn to stop resisting change", "make the change you’ve postponed"] },
+  ar17: { upright:  ["hold on to hope", "the light returns after a loss", "follow one bright idea"],
+          reversed: ["let your guard down", "you learn to hope again", "ask for what you need"] },
+  ar18: { upright:  ["move slowly through the fog", "your intuition lights the way", "wait until things are clearer"],
+          reversed: ["trust that the fog is lifting", "old fears lose their hold", "settle one small doubt"] },
+  ar19: { upright:  ["let yourself be happy", "joy comes easily", "share your good news"],
+          reversed: ["look for small joys", "the sun comes out a little at a time", "do something that makes you smile"] },
+  ar20: { upright:  ["welcome a fresh start", "you rise into something new", "answer what’s calling you"],
+          reversed: ["go easy on yourself", "you learn to trust your decisions", "make the choice you’ve been weighing"] },
+  ar21: { upright:  ["celebrate how far you’ve come", "a long journey comes together", "finish what you started"],
+          reversed: ["get ready to move again", "you learn what keeps you in place", "tie up one loose end"] },
+
+  waac: { upright:  ["follow the spark", "a new passion wakes up", "begin the thing you keep imagining"],
+          reversed: ["be patient with a slow start", "you learn what truly inspires you", "remember why you wanted this"] },
+  wa02: { upright:  ["dream a little bigger", "you learn what you really want", "map out your next adventure"],
+          reversed: ["stay open to surprise", "wonder finds its way in", "try something unfamiliar"] },
+  wa03: { upright:  ["look to the horizon", "your efforts start coming back to you", "team up with someone you trust"],
+          reversed: ["let yourself exhale", "old troubles come to an end", "set down a finished struggle"] },
+  wa04: { upright:  ["settle into what feels like home", "peace gathers around you", "celebrate with people you love"],
+          reversed: ["count your blessings", "happiness keeps quietly growing", "enjoy what you’ve built"] },
+  wa05: { upright:  ["keep your sense of humor", "you learn from a little friction", "play fair and keep trying"],
+          reversed: ["steer clear of drama", "you learn to speak plainly", "clear up one misunderstanding"] },
+  wa06: { upright:  ["stand tall", "your hard work gets noticed", "take a moment to feel proud"],
+          reversed: ["be your own cheerleader", "patience brings its own reward", "notice who has earned your trust"] },
+  wa07: { upright:  ["hold your ground", "you learn your voice matters", "speak up for yourself"],
+          reversed: ["quiet your worries", "you learn to trust one direction", "pick a path and commit"] },
+  wa08: { upright:  ["go with the momentum", "things start to move quickly", "act when the moment is right"],
+          reversed: ["take a breath", "you learn to respond with calm", "cool off before you reply"] },
+  wa09: { upright:  ["keep going", "you see how resilient you are", "protect your energy"],
+          reversed: ["let yourself be tired", "you learn that support is allowed", "ask someone for backup"] },
+  wa10: { upright:  ["lighten your load", "you learn you can’t carry it all", "hand one task to someone else"],
+          reversed: ["keep things simple", "a tangle begins to loosen", "let one obligation go"] },
+  wapa: { upright:  ["stay curious", "exciting news is on its way", "share an idea with a friend"],
+          reversed: ["take unsettling news slowly", "your direction becomes clearer", "check the facts first"] },
+  wakn: { upright:  ["be ready to move", "a change of scene opens your eyes", "go where you feel pulled"],
+          reversed: ["slow the rush", "you learn from an interruption", "mend one small rift"] },
+  waqu: { upright:  ["let your warmth show", "your confidence draws people in", "encourage someone you love"],
+          reversed: ["save some warmth for yourself", "you learn to help without resentment", "give only what you want to give"] },
+  waki: { upright:  ["lead with honesty", "people learn they can count on you", "keep one important promise"],
+          reversed: ["soften your standards", "you learn that good is good enough", "give someone some grace"] },
+
+  cuac: { upright:  ["keep your heart open", "love begins to overflow", "tell someone you care"],
+          reversed: ["be tender with your feelings", "your heart learns to trust again", "be honest about how you feel"] },
+  cu02: { upright:  ["let someone get close", "a connection grows deeper", "reach out to someone you love"],
+          reversed: ["give your relationships room", "you learn what you need from others", "talk about what you both want"] },
+  cu03: { upright:  ["enjoy the good company", "friendship lifts you up", "plan something fun with friends"],
+          reversed: ["find your balance again", "you learn when to call it a night", "choose rest over excess"] },
+  cu04: { upright:  ["notice your restlessness", "you learn to see what’s being offered", "look again at a quiet opportunity"],
+          reversed: ["wake up to what’s new", "fresh connections find you", "accept an invitation"] },
+  cu05: { upright:  ["let yourself feel the loss", "you see what still remains", "turn toward what you still have"],
+          reversed: ["let your heart mend", "old ties find their way back", "call someone you’ve missed"] },
+  cu06: { upright:  ["enjoy your sweet memories", "the past shows you something kind", "revisit something you once loved"],
+          reversed: ["look toward tomorrow", "the future draws closer", "make one new plan"] },
+  cu07: { upright:  ["let yourself daydream", "you learn which dream is real", "choose just one thing"],
+          reversed: ["stay focused", "your goal comes into view", "commit to your plan"] },
+  cu08: { upright:  ["let your heart move on", "you learn what no longer matters", "walk away from what drains you"],
+          reversed: ["stay where the joy is", "happiness finds you here", "savor a good moment"] },
+  cu09: { upright:  ["enjoy your contentment", "a wish comes true", "treat yourself to something lovely"],
+          reversed: ["be content with imperfect", "you learn what truly satisfies you", "tell one honest truth"] },
+  cu10: { upright:  ["soak up the love around you", "your heart finds its home", "spend time with your favorite people"],
+          reversed: ["be gentle at home", "you learn that harmony takes honesty", "say what’s gone unsaid"] },
+  cupa: { upright:  ["stay soft and curious", "a sweet message finds you", "offer someone a kindness"],
+          reversed: ["keep your feet on the ground", "you learn to see past the charm", "take your time with a new crush"] },
+  cukn: { upright:  ["be open to romance", "an invitation comes your way", "make the first move"],
+          reversed: ["take sweet words slowly", "you learn to spot what’s real", "read the fine print"] },
+  cuqu: { upright:  ["trust your tender heart", "your compassion becomes a gift", "care for someone who needs it"],
+          reversed: ["protect your peace", "you learn that boundaries are loving", "set one kind boundary"] },
+  cuki: { upright:  ["stay calm and generous", "your feelings settle into wisdom", "be the steady one"],
+          reversed: ["stay close to your values", "you learn who deserves your trust", "ask for honesty"] },
+
+  swac: { upright:  ["trust your clear mind", "the truth cuts through", "name what you really think"],
+          reversed: ["use a lighter touch", "you learn that force isn’t the answer", "choose gentler words"] },
+  sw02: { upright:  ["keep the peace within you", "you learn to weigh both sides", "give a hard choice more time"],
+          reversed: ["take off the blindfold", "the real story comes out", "face one fact you’ve avoided"] },
+  sw03: { upright:  ["be gentle with your heart", "heartache teaches you tenderness", "let yourself have a good cry"],
+          reversed: ["let your mind settle", "confusion gives way to healing", "write down what you’re feeling"] },
+  sw04: { upright:  ["let yourself rest", "stillness does its work", "take a real break this week"],
+          reversed: ["ease back in slowly", "you learn to spend energy wisely", "make a simple plan"] },
+  sw05: { upright:  ["choose peace over winning", "you learn what isn’t worth the fight", "walk away with grace"],
+          reversed: ["let old battles rest", "forgiveness becomes possible", "make peace with a past defeat"] },
+  sw06: { upright:  ["trust the slow passage", "calmer waters draw near", "leave one worry behind"],
+          reversed: ["let your truth surface", "you learn that honesty is freeing", "say what you’ve been holding back"] },
+  sw07: { upright:  ["keep your plans flexible", "you learn which plans will hold", "double-check the details"],
+          reversed: ["tune out the gossip", "good advice reaches you", "listen to someone you trust"] },
+  sw08: { upright:  ["remember you have options", "you learn the trap has a door", "look for one way out"],
+          reversed: ["take it one thing at a time", "a surprise makes you stronger", "solve one small problem"] },
+  sw09: { upright:  ["be kind to your worried mind", "you learn that fears shrink in daylight", "tell someone what’s on your mind"],
+          reversed: ["question your fears", "your worries begin to loosen", "let go of one regret"] },
+  sw10: { upright:  ["let the hard part be over", "a painful time runs its course", "give yourself time to heal"],
+          reversed: ["welcome the relief", "things begin to look up", "make the most of a good day"] },
+  swpa: { upright:  ["keep your eyes open", "you learn by paying attention", "ask one good question"],
+          reversed: ["expect a few surprises", "you learn to be ready for anything", "prepare a backup plan"] },
+  swkn: { upright:  ["be bold", "your courage clears the way", "act on what you believe"],
+          reversed: ["slow down", "you learn that rushing costs you", "think twice before you act"] },
+  swqu: { upright:  ["honor what you’ve been through", "old sadness turns into wisdom", "be honest about what you miss"],
+          reversed: ["let your heart soften", "you learn to let bitterness go", "forgive one small thing"] },
+  swki: { upright:  ["stay clear and fair", "good judgment guides you", "make a thoughtful decision"],
+          reversed: ["choose kindness over control", "you learn that being right isn’t everything", "soften one hard opinion"] },
+
+  peac: { upright:  ["feel how much you have", "a new opportunity takes root", "plant one seed for the future"],
+          reversed: ["hold money lightly", "you learn what wealth can’t buy", "enjoy something that’s free"] },
+  pe02: { upright:  ["stay light on your feet", "you learn to juggle with joy", "leave some space in your week"],
+          reversed: ["drop the brave face", "you learn you can’t do it all", "take one thing off your plate"] },
+  pe03: { upright:  ["be proud of your craft", "your talent gets noticed", "share your work with someone"],
+          reversed: ["believe in your work", "you learn that care makes the difference", "polish one unfinished thing"] },
+  pe04: { upright:  ["feel secure in what you have", "you learn what’s worth holding on to", "loosen your grip a little"],
+          reversed: ["be patient with delays", "you learn to let things unfold", "wait without forcing it"] },
+  pe05: { upright:  ["remember you’re not alone", "you learn that help is close by", "accept a helping hand"],
+          reversed: ["be patient with the mess", "order slowly returns", "tidy one small corner"] },
+  pe06: { upright:  ["keep a generous heart", "kindness comes back around", "give a small gift"],
+          reversed: ["stop comparing", "you learn that you have enough", "list three things you’re grateful for"] },
+  pe07: { upright:  ["trust slow growth", "your patience takes root", "check on your progress"],
+          reversed: ["ease your money worries", "you learn where your effort belongs", "think before you spend"] },
+  pe08: { upright:  ["enjoy the steady work", "practice makes you stronger", "spend an hour on your craft"],
+          reversed: ["reconnect with your purpose", "you learn why the work matters", "do one thing with real care"] },
+  pe09: { upright:  ["enjoy your own company", "you see how much you’ve earned", "savor a small luxury"],
+          reversed: ["rely on yourself", "you learn who keeps their word", "double-check one promise"] },
+  pe10: { upright:  ["feel your roots", "something lasting takes shape", "do something kind for family"],
+          reversed: ["play it safe", "you learn what can’t be lost", "skip the gamble"] },
+  pepa: { upright:  ["stay a student", "a new skill takes shape", "learn one new thing"],
+          reversed: ["spend yourself wisely", "you learn to value your time", "set a simple budget"] },
+  pekn: { upright:  ["be steady", "small efforts add up", "keep showing up"],
+          reversed: ["be patient with low energy", "your motivation slowly returns", "do one useful thing"] },
+  pequ: { upright:  ["make yourself comfortable", "your care creates a safe place", "cook something nourishing"],
+          reversed: ["ease your suspicions", "you learn to feel safe again", "ask instead of guessing"] },
+  peki: { upright:  ["trust your good sense", "your hard work builds something solid", "make the practical choice"],
+          reversed: ["remember what matters most", "you learn that success has a price", "put your values first"] }
+};
+
+function writeOverview(cards) {
+  const [now, lesson, next] = cards.map((card, position) => {
+    const phrases = CARD_PHRASES[card.name_short];
+    return (card.isReversed ? phrases.reversed : phrases.upright)[position];
+  });
+  return `${now[0].toUpperCase()}${now.slice(1)} while ${lesson}, and ${next}.`;
+}
+
+
+// ---------- Card art ----------
+// The API sends no images, so ours live in images/cards, named after the API's
+// short code for each card: ar00.jpg is The Fool, cuac.jpg is the Ace of Cups.
+// The alt text is empty because the card's name is written right below the picture.
+// Art: Rider-Waite-Smith deck, public domain, from Wikimedia Commons:
+// https://commons.wikimedia.org/wiki/Category:Rider-Waite-Smith_tarot_deck_(TaionWC)
+function cardArt(code) {
+  return `<img src="images/cards/${code}.jpg" alt="" width="400" height="686">`;
+}
+
+drawButton.addEventListener('click', drawCards);
+resetButton.addEventListener('click', resetSpread);
+</script>
+</body>
+</html>
