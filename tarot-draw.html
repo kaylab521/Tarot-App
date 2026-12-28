@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Three Card Tarot Spread</title>
+<title>PYTHONESS</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Nunito:wght@400;700&display=swap">
 <style>
   /* Design tokens: change the look of the app here */
@@ -12,11 +12,14 @@
     --ink: #F5F0FF;
     --ink-soft: #C9BDE8;
     --accent: #B39AFF;            /* selected card, keyboard focus */
+    --gold: #E9C27B;              /* welcome page drawings */
+    --gold-soft: rgba(233, 194, 123, .4);
     --error: #FF91AD;
 
     /* Backgrounds and borders */
     --page: linear-gradient(170deg, #17102B 0%, #281640 52%, #120D20 100%);
     --panel-bg: rgba(61, 43, 91, .72);
+    --menu-bg: #3D2B5B;
     --panel-border: rgba(225, 213, 255, .18);
     --empty-bg: rgba(126, 91, 166, .16);
     --empty-border: #9A82C8;
@@ -32,6 +35,7 @@
     --text-lg: 16px;
     --heading-md: 22px;
     --heading-lg: 30px;
+    --heading-xl: clamp(40px, 14vw, 56px);   /* the app's name on the welcome page */
 
     /* Spacing */
     --space-sm: 8px;
@@ -41,10 +45,12 @@
 
     /* Corners */
     --radius-sm: 8px;
+    --radius-md: 12px;
     --radius-lg: 20px;
     --radius-pill: 24px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
     margin: 0;
     min-height: 100vh;
@@ -55,7 +61,7 @@
   main {
     max-width: 390px;
     margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
+    padding: var(--space-sm) var(--space-lg) var(--space-xl);
     display: flex;
     flex-direction: column;
     gap: var(--space-lg);
@@ -63,34 +69,97 @@
   header { text-align: center; }
   h1, h2 { font-family: var(--font-heading); font-weight: 600; margin: 0; line-height: 1.1; }
   h1 { font-size: var(--heading-lg); }
+  h1:focus { outline: none; }   /* only focused by the script, for screen readers */
   h2 { font-size: var(--heading-md); }
   p { margin: 0; }
+
+  /* Welcome page: centered in the space under the menu */
+  .welcome { min-height: calc(100vh - 52px); min-height: calc(100svh - 52px); justify-content: center; text-align: center; gap: var(--space-lg); padding-bottom: var(--space-lg); }
+  .welcome h1 strong { display: block; margin-top: var(--space-sm); font-size: var(--heading-xl); font-weight: 600; line-height: 1; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
+  .actions .button:first-child { grid-column: 1 / -1; }
+  .actions .button.outline { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); margin-top: 0; }
+  .welcome p { font-size: var(--text-lg); color: var(--ink-soft); }
+
+  /* Welcome page drawings: fine gold lines behind and around the words */
+  .sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .frame { position: absolute; inset: 56px var(--space-md) var(--space-md); border: 1px solid var(--gold-soft); overflow: hidden; }
+  .sky svg { position: absolute; }
+  .sky svg, .ornament { fill: none; stroke: var(--gold); stroke-width: 1; }
+  .solid { fill: var(--gold); stroke: none; }
+  .dotted { stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .01 .99; }
+  .ornament .dashed { stroke-dasharray: 7 4; }
+  /* Each corner is the same fan, flipped to face inward */
+  /* The mask fades the lines directly behind the words */
+  .sky .geometry { stroke-width: .5; -webkit-mask-image: radial-gradient(circle 280px, rgba(0, 0, 0, .35) 55%, #000); mask-image: radial-gradient(circle 280px, rgba(0, 0, 0, .35) 55%, #000); }
+  .geometry .dotted { stroke-width: 1.4; }
+  .corner { width: clamp(48px, 11vmin, 88px); height: clamp(48px, 11vmin, 88px); opacity: .6; }
+  .corner.top { top: 0; }
+  .corner.left { left: 0; }
+  .corner.right { right: 0; scale: -1 1; }
+  .corner.bottom { bottom: 0; scale: 1 -1; }
+  .corner.bottom.right { scale: -1 -1; }
+  /* Much bigger than the screen on purpose, so few lines pass behind the words. The frame crops it. */
+  .geometry { --size: max(170vh, 110vw); top: 50%; left: 50%; width: var(--size); height: var(--size); transform: translate(-50%, -50%); opacity: .3; }
+  /* These share the space left over, so they shrink on short screens instead of crowding the words */
+  .ornament { flex: 1 1 0; min-height: 0; width: 100%; max-height: 260px; opacity: .8; stroke-width: 1.2; pointer-events: none; }
+  .serpent { fill: #1B122D; }   /* the page color, so lines don't show through its body */
+  .fine { stroke-width: .8; }
+  @media (max-height: 540px) { .ornament { display: none; } }   /* too short to draw them well */
+
+  /* Menu in the top right corner */
+  .menu { position: relative; display: flex; justify-content: flex-end; padding: var(--space-sm) var(--space-sm) 0; }
+  .menu svg, .button svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .menu button { min-height: 44px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 700 var(--text-lg) var(--font-body); cursor: pointer; }
+  .menu .home { margin-right: auto; padding: 0 var(--space-md); font: 600 var(--heading-md) var(--font-heading); }
+  .menu-toggle { width: 44px; padding: 10px; }
+  .menu-list { position: absolute; z-index: 1; top: 100%; right: var(--space-sm); min-width: 180px; padding: var(--space-sm); border: 1px solid var(--empty-border); border-radius: var(--radius-lg); background: var(--menu-bg); }
+  .menu-list button { display: flex; align-items: center; gap: var(--space-md); width: 100%; padding: 0 var(--space-md); border-radius: var(--radius-md); }
 
   .status { font-size: var(--text-sm); color: var(--ink-soft); }
   .status.error { font-weight: 700; color: var(--error); }
 
-  /* Spread: one card on top, two below */
+  /* Spread: one card on top, any others below */
   .spread { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg) var(--space-md); justify-items: center; }
   .position { width: 140px; text-align: center; }
   .position:first-child { grid-column: 1 / -1; }
   .position small { display: block; font-size: var(--text-sm); color: var(--ink-soft); margin-bottom: var(--space-sm); }
 
   .card {
+    display: block;
     width: 132px;
-    min-height: 250px;
-    padding: var(--space-sm);
-    border: 2px dashed var(--empty-border);
-    border-radius: var(--radius-lg);
-    background: var(--empty-bg);
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
     color: var(--ink);
     font: 700 var(--text-sm)/1.3 var(--font-body);
+    perspective: 900px;            /* gives the flip its depth */
+    scroll-margin: 72px 0 var(--space-lg);
   }
-  /* Once drawn, a card is just its picture with the name underneath */
-  .card:enabled { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+  .card:enabled { cursor: pointer; }
+  /* The back and the front lie on top of each other, facing opposite ways.
+     Adding "revealed" to the card turns the pair around. */
+  .flip { display: block; position: relative; aspect-ratio: 7 / 12; transform-style: preserve-3d; }
+  .revealed .flip { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+  .front { transform: rotateY(180deg); }
+  .back svg { display: block; width: 100%; height: 100%; border-radius: var(--radius-sm); fill: none; stroke: var(--gold); stroke-width: 1; }
+  /* Room for the name is kept from the start, so nothing jumps when a card turns over */
+  .caption { display: block; min-height: 2.6em; margin-top: var(--space-sm); opacity: 0; }
+  .revealed .caption { opacity: 1; }
   .card[aria-expanded="true"] img { box-shadow: 0 0 0 3px var(--accent); }
-  .card img { display: block; width: 100%; height: auto; aspect-ratio: 7 / 12; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: var(--space-sm); }
+  .card img { display: block; width: 100%; height: auto; aspect-ratio: 7 / 12; object-fit: cover; border-radius: var(--radius-sm); }
   .card.reversed img { transform: rotate(180deg); }
   .card .orientation { display: block; font-weight: 400; color: var(--ink-soft); }
+
+  /* Spread in pairs: two columns, dealt left then right, row by row.
+     Subgrid lines up the titles and cards in a row even if one side's text wraps. */
+  .spread.pairs { row-gap: 0; }
+  .pairs .position { width: 100%; grid-column: auto; grid-row: span 3; display: grid; grid-template-rows: subgrid; justify-items: center; }
+  .pairs .position:nth-child(n+3) { padding-top: var(--space-lg); }
+  .pairs .card { align-self: start; }
 
   .panel {
     padding: var(--space-lg);
@@ -111,6 +180,9 @@
   }
   .button:disabled { opacity: .6; cursor: default; }
 
+  /* An outlined button, for actions inside a panel */
+  .button.outline { width: 100%; margin-top: var(--space-lg); border: 2px solid var(--empty-border); background: none; }
+
   /* A quieter button that is only text */
   .text-button {
     align-self: center;
@@ -126,44 +198,173 @@
   }
   .text-button:disabled { opacity: .6; cursor: default; }
 
+  /* Journal: one panel per saved reading, which opens when tapped */
+  .log-list { display: flex; flex-direction: column; gap: var(--space-md); }
+  .entry { padding: 0; }
+  .entry summary { padding: var(--space-lg); border-radius: var(--radius-lg); cursor: pointer; }
+  .entry summary h2 { display: inline; }
+  .entry-body { padding: 0 var(--space-lg) var(--space-lg); }
+  .entry-card { display: flex; gap: var(--space-md); margin-top: var(--space-lg); }
+  .entry-card img { flex: none; width: 72px; height: auto; aspect-ratio: 7 / 12; object-fit: cover; align-self: flex-start; border-radius: var(--radius-sm); }
+  .entry-card.reversed img { transform: rotate(180deg); }
+  .entry-card h3 { margin: 0; font: 700 var(--text-md)/1.3 var(--font-body); }
+  .entry .text-button { display: block; margin: var(--space-md) auto 0; }
+
+  /* Spreads page: one large button per spread */
+  .spread-option { display: flex; align-items: center; gap: var(--space-lg); width: 100%; color: var(--ink); font: 400 var(--text-md)/1.5 var(--font-body); text-align: left; cursor: pointer; }
+  .spread-option[aria-current="true"] { border-color: var(--accent); }
+  .spread-option strong { display: block; font: 600 var(--heading-md)/1.1 var(--font-heading); margin-bottom: var(--space-sm); }
+  .spread-option .status { display: block; }
+  /* A tiny drawing of the layout: one card on top, the rest below */
+  .mini { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 48px; justify-items: center; }
+  .mini i { width: 20px; height: 32px; border-radius: 4px; background: var(--button-bg); }
+  .mini i:first-child { grid-column: 1 / -1; }
+  .mini.pairs { justify-content: center; grid-template-columns: repeat(2, 15px); }
+  .mini.pairs i { grid-column: auto; width: 15px; height: 22px; border-radius: 3px; }
+
+  /* Library: a search box, then a grid of small cards for each group */
+  .search { width: 100%; min-height: 48px; padding: 0 var(--space-lg); border: 2px solid var(--empty-border); border-radius: var(--radius-pill); background: var(--empty-bg); color: var(--ink); font: 400 var(--text-lg) var(--font-body); }
+  .search::placeholder { color: var(--ink-soft); opacity: 1; }
+  .filters { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); }
+  .filter { min-height: 44px; padding: 0 var(--space-lg); border: 2px solid var(--empty-border); border-radius: var(--radius-pill); background: none; color: var(--ink); font: 700 var(--text-md) var(--font-body); cursor: pointer; }
+  .filter[aria-pressed="true"] { border-color: var(--button-bg); background: var(--button-bg); }
+  .index-list { display: flex; flex-direction: column; gap: var(--space-xl); }
+  .index-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg) var(--space-md); margin-top: var(--space-md); }
+  .index-card { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 700 var(--text-sm)/1.3 var(--font-body); text-align: center; cursor: pointer; align-self: start; }
+  .index-card img { display: block; width: 100%; height: auto; aspect-ratio: 7 / 12; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: var(--space-sm); }
+
+  /* One card's page */
+  .card-art img { display: block; width: 200px; height: auto; aspect-ratio: 7 / 12; object-fit: cover; margin: 0 auto; border-radius: var(--radius-sm); }
+  .panel .theme { font-weight: 700; }
+  #card-picture { white-space: pre-line; }   /* keeps the paragraph breaks */
+
   /* Hover is only for devices with a mouse, so it doesn't stick after a tap */
   @media (hover: hover) {
     .card:enabled:hover { transform: translateY(-4px); }
     .button:enabled:hover { background: var(--button-bg-hover); }
+    .filter[aria-pressed="false"]:hover { background: var(--empty-bg); }
+    .index-card:hover { transform: translateY(-4px); }
+    .spread-option:hover { border-color: var(--empty-border); }
+    .spread-option[aria-current="true"]:hover { border-color: var(--accent); }
+    .menu button:hover { background: var(--empty-bg); }
+    .button.outline:enabled:hover { background: var(--empty-bg); }
     .text-button:enabled:hover { text-decoration: underline; }
   }
   .card:enabled:active { transform: scale(.97); }
   .button:enabled:active { background: var(--button-bg-pressed); }
   .text-button:enabled:active { color: var(--ink); }
-  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   /* Animate only for people who haven't asked their device to reduce motion */
   @media (prefers-reduced-motion: no-preference) {
     .card, .button { transition: transform .15s ease, background-color .15s ease; }
+    .flip { transition: transform .7s ease-in-out; }
+    .caption { transition: opacity .3s ease .4s; }
   }
 </style>
 </head>
 <body>
-<main>
+<nav class="menu" id="menu" aria-label="Main">
+  <!-- Hidden on the welcome page, where the name is already shown -->
+  <button class="home" id="home" hidden>PYTHONESS</button>
+  <button class="menu-toggle" id="menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="menu-list">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <!-- Hidden until someone taps the menu icon -->
+  <div class="menu-list" id="menu-list" hidden>
+    <button id="open-spreads">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="10" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6"/></svg>
+      Spreads
+    </button>
+    <button id="open-index">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="icon-book" d="M12 7v13M12 7c-2-2-5-3-9-3v13c4 0 7 1 9 3 2-2 5-3 9-3V4c-4 0-7 1-9 3z"/></svg>
+      Library
+    </button>
+    <button id="open-log">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="icon-pencil" d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14 6.5l3 3M13 20h7"/></svg>
+      Journal
+    </button>
+  </div>
+</nav>
+
+<!-- The back of a card. Every face-down card shows this one drawing. -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="card-back-art" viewBox="0 0 140 240">
+    <rect class="serpent" width="140" height="240" stroke="none"/>
+    <g transform="translate(70 120) scale(.74)" opacity=".3"><circle r="40"/><circle cx="0.0" cy="40.0" r="40"/><circle cx="34.6" cy="20.0" r="40"/><circle cx="34.6" cy="-20.0" r="40"/><circle cx="0.0" cy="-40.0" r="40"/><circle cx="-34.6" cy="-20.0" r="40"/><circle cx="-34.6" cy="20.0" r="40"/><circle r="80"/></g>
+    <rect x="5" y="5" width="130" height="230" rx="6"/>
+    <rect x="9" y="9" width="122" height="222" rx="3" opacity=".5"/>
+    <g stroke-width="2.4">
+      <use href="#fan" transform="translate(9 9) scale(.42)"/>
+      <use href="#fan" transform="translate(131 9) scale(-.42 .42)"/>
+      <use href="#fan" transform="translate(9 231) scale(.42 -.42)"/>
+      <use href="#fan" transform="translate(131 231) scale(-.42)"/>
+    </g>
+    <path class="solid" d="M70 16Q71 21 76 22Q71 23 70 28Q69 23 64 22Q69 21 70 16Z"/><path class="solid" d="M70 212Q71 217 76 218Q71 219 70 224Q69 219 64 218Q69 217 70 212Z"/>
+    <use href="#serpent-art" transform="translate(70 49) scale(.7)" stroke-width="1.6"/>
+  </symbol>
+</svg>
+
+<!-- The first thing people see -->
+<main class="welcome" id="welcome-view">
+  <!-- Background drawings only: a thin gold frame, and a lotus mandala behind the words -->
+  <div class="sky" aria-hidden="true">
+    <div class="frame">
+      <svg class="corner top left" viewBox="0 0 60 60"><path id="fan" d="M0 0L38.6 10.4M0 0L34.6 20M0 0L28.3 28.3M0 0L20 34.6M0 0L10.4 38.6M40 0A40 40 0 0 1 0 40M46 0A46 46 0 0 1 0 46"/></svg>
+      <svg class="corner top right" viewBox="0 0 60 60"><use href="#fan"/></svg>
+      <svg class="corner bottom left" viewBox="0 0 60 60"><use href="#fan"/></svg>
+      <svg class="corner bottom right" viewBox="0 0 60 60"><use href="#fan"/></svg>
+      <svg class="geometry" viewBox="-315 -315 630 630">
+        <g><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(0)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(45)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(90)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(135)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(180)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(225)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(270)"/><path d="M-67-163C-80-215-26-240 0-286C26-240 80-215 67-163" transform="rotate(315)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(22.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(67.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(112.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(157.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(202.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(247.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(292.5)"/><path d="M-46-170C-56-208-20-226 0-256C20-226 56-208 46-170" transform="rotate(337.5)"/></g>
+        <circle r="176"/><circle r="169"/><circle class="dotted" r="158" pathLength="90"/>
+        <path d="M0 -169L146.4 84.5L-146.4 84.5ZM146.4 -84.5L0 169L-146.4 -84.5Z"/>
+        <g><circle cx="0" cy="-52" r="52"/><circle cx="45" cy="-26" r="52"/><circle cx="45" cy="26" r="52"/><circle cx="0" cy="52" r="52"/><circle cx="-45" cy="26" r="52"/><circle cx="-45" cy="-26" r="52"/><circle r="52"/><circle r="104"/></g>
+        <circle class="dotted" r="296" pathLength="140"/><circle r="308"/>
+        <g class="solid"><circle cy="-308" r="5"/><circle cy="308" r="5"/></g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- An all-seeing eye fills the space above the words -->
+  <svg class="ornament" viewBox="-112 -118 224 236" aria-hidden="true">
+    <path d="M-70 0Q0-62 70 0Q0 62-70 0ZM-80 0Q0-76 80 0"/>
+    <circle r="30"/><circle r="26"/>
+    <path d="M2 -14.9L3.3 -24.8M5.7 -13.9L9.6 -23.1M9.1 -11.9L15.2 -19.8M11.9 -9.1L19.8 -15.2M13.9 -5.7L23.1 -9.6M14.9 -2L24.8 -3.3M14.9 2L24.8 3.3M13.9 5.7L23.1 9.6M11.9 9.1L19.8 15.2M9.1 11.9L15.2 19.8M5.7 13.9L9.6 23.1M2 14.9L3.3 24.8M-2 14.9L-3.3 24.8M-5.7 13.9L-9.6 23.1M-9.1 11.9L-15.2 19.8M-11.9 9.1L-19.8 15.2M-13.9 5.7L-23.1 9.6M-14.9 2L-24.8 3.3M-14.9 -2L-24.8 -3.3M-13.9 -5.7L-23.1 -9.6M-11.9 -9.1L-19.8 -15.2M-9.1 -11.9L-15.2 -19.8M-5.7 -13.9L-9.6 -23.1M-2 -14.9L-3.3 -24.8M0 -41L0 -112M21.9 -37.8L36.9 -63.8M46.6 -26.9L72.6 -41.9M80 0L104 0M46.6 26.9L72.6 41.9M21.9 37.8L36.9 63.8M0 41L0 112M-21.9 37.8L-36.9 63.8M-46.6 26.9L-72.6 41.9M-80 0L-104 0M-46.6 -26.9L-72.6 -41.9M-21.9 -37.8L-36.9 -63.8"/>
+    <path class="dashed" d="M10.8 -40.2L15.4 -57.6M33.6 -33.6L46.4 -46.4M61.6 -16.5L79 -21.2M61.6 16.5L79 21.2M33.6 33.6L46.4 46.4M10.8 40.2L15.4 57.6M-10.8 40.2L-15.4 57.6M-33.6 33.6L-46.4 46.4M-61.6 16.5L-79 21.2M-61.6 -16.5L-79 -21.2M-33.6 -33.6L-46.4 -46.4M-10.8 -40.2L-15.4 -57.6"/>
+    <path class="solid" d="M0-20Q2-2 20 0Q2 2 0 20Q-2 2-20 0Q-2-2 0-20Z"/>
+  </svg>
+  <h1 tabindex="-1">Welcome to <strong>PYTHONESS</strong></h1>
+  <p>In ancient Greece, seekers brought their questions to the Pythoness. What will you ask the cards?</p>
+  <div class="actions">
+    <button class="button" id="begin">Choose your spread</button>
+    <button class="button outline" id="begin-library"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-book"/></svg>Library</button>
+    <button class="button outline" id="begin-journal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pencil"/></svg>Journal</button>
+  </div>
+  <!-- A serpent, for Python of Delphi, with a sun behind its head, fills the space below -->
+  <svg class="ornament" viewBox="-118 -19 236 236" aria-hidden="true">
+    <g id="serpent-art">
+    <circle cy="28" r="21"/>
+    <path d="M0 2L0 -12M6.73 2.89L8.8 -4.84M13 5.48L20 -6.64M18.38 9.62L24.04 3.96M22.52 15L34.64 8M25.11 21.27L32.84 19.2M26 28L40 28M25.11 34.73L32.84 36.8M22.52 41L34.64 48M18.38 46.38L24.04 52.04M-18.38 46.38L-24.04 52.04M-22.52 41L-34.64 48M-25.11 34.73L-32.84 36.8M-26 28L-40 28M-25.11 21.27L-32.84 19.2M-22.52 15L-34.64 8M-18.38 9.62L-24.04 3.96M-13 5.48L-20 -6.64M-6.73 2.89L-8.8 -4.84"/>
+    <path class="serpent" d="M4.5 42C4.5 37 10 35 9.5 28C9 22 4 17 0 15C-4 17-9 22-9.5 28C-10 35-4.5 37-4.5 42C-4.91 42.95-5.87 46.07-6.96 47.73C-8.05 49.38-9.15 50.46-11.03 51.95C-12.91 53.44-15.76 54.85-18.23 56.66C-20.7 58.48-23.66 60.21-25.84 62.83C-28.02 65.44-30.85 68.87-31.33 72.36C-31.8 75.86-30.58 80.72-28.68 83.8C-26.78 86.88-23.07 89.22-19.93 90.83C-16.8 92.44-12.96 92.92-9.87 93.45C-6.78 93.99-4.37 93.99-1.37 94.05C1.63 94.1 5.17 93.98 8.11 93.78C11.05 93.59 13.56 93.16 16.29 92.86C19.03 92.57 22.05 92.09 24.52 92C26.99 91.9 28.82 91.96 31.11 92.29C33.41 92.63 36.21 93.27 38.29 94.02C40.37 94.77 42.41 95.85 43.58 96.79C44.75 97.73 45.13 98.59 45.3 99.65C45.47 100.7 45.32 101.95 44.6 103.1C43.88 104.24 42.54 105.52 40.99 106.51C39.44 107.5 37.49 108.32 35.29 109.05C33.08 109.78 30.18 110.46 27.76 110.88C25.34 111.3 23.32 111.44 20.75 111.55C18.18 111.65 15.05 111.55 12.32 111.5C9.58 111.45 7.23 111.29 4.36 111.25C1.5 111.21-1.99 111.19-4.89 111.25C-7.79 111.32-10.15 111.45-13.03 111.64C-15.92 111.83-19.25 112.11-22.19 112.39C-25.12 112.68-27.6 112.67-30.66 113.33C-33.71 113.99-37.48 114.99-40.5 116.34C-43.52 117.7-46.2 118.74-48.77 121.49C-51.34 124.24-55.12 128.88-55.92 132.84C-56.71 136.8-55.36 141.86-53.52 145.23C-51.69 148.6-48.06 151.26-44.9 153.06C-41.74 154.86-37.7 155.49-34.55 156.04C-31.4 156.58-28.93 156.33-26 156.34C-23.06 156.34-19.8 156.19-16.95 156.07C-14.11 155.95-11.58 155.8-8.92 155.61C-6.26 155.43-3.72 155.11-1 154.95C1.72 154.79 4.69 154.51 7.37 154.67C10.05 154.84 12.85 155.27 15.07 155.94C17.28 156.62 19.35 157.41 20.67 158.72C21.98 160.04 23.06 161.91 22.95 163.81C22.84 165.71 21.5 168.1 20 170.11C18.51 172.11 16.08 173.86 13.99 175.85C11.9 177.84 9.06 179.64 7.46 182.05C5.85 184.46 4.58 187.54 4.34 190.3C4.09 193.05 5.63 195.95 5.97 198.6C6.32 201.25 6.96 203.68 6.42 206.22C5.88 208.76 3.36 212.58 2.74 213.85L3.26 214.15C3.92 212.87 6.56 209.1 7.22 206.45C7.88 203.8 7.39 200.94 7.22 198.27C7.05 195.61 5.84 192.89 6.22 190.46C6.59 188.03 7.84 185.67 9.46 183.68C11.09 181.69 13.7 180.35 15.98 178.55C18.26 176.74 21.17 175.16 23.16 172.85C25.15 170.54 27.65 167.74 27.92 164.67C28.19 161.61 26.52 156.97 24.78 154.46C23.04 151.94 20.28 150.81 17.5 149.57C14.73 148.33 11.24 147.53 8.12 147C5 146.47 1.65 146.51-1.23 146.37C-4.1 146.23-6.51 146.27-9.12 146.18C-11.73 146.09-14.15 145.97-16.91 145.83C-19.67 145.69-23.02 145.56-25.67 145.34C-28.32 145.11-30.6 144.97-32.81 144.45C-35.02 143.94-37.31 143.22-38.91 142.25C-40.51 141.28-41.76 139.74-42.41 138.64C-43.07 137.55-43.25 136.79-42.84 135.69C-42.42 134.59-41.25 133.12-39.93 132.04C-38.62 130.97-36.96 130.04-34.96 129.23C-32.95 128.43-30.28 127.79-27.91 127.24C-25.55 126.68-23.38 126.26-20.75 125.92C-18.13 125.58-14.87 125.39-12.16 125.22C-9.46 125.04-7.21 124.91-4.51 124.85C-1.81 124.79 1.3 124.8 4.04 124.84C6.77 124.89 9.04 125.05 11.9 125.1C14.77 125.15 18.25 125.27 21.25 125.14C24.26 125 26.87 124.84 29.93 124.31C32.99 123.77 36.57 122.98 39.6 121.95C42.63 120.91 45.3 120.13 48.11 118.1C50.91 116.08 54.67 113.23 56.44 109.8C58.21 106.36 59.38 101.37 58.73 97.49C58.08 93.62 55.2 89.28 52.54 86.56C49.88 83.84 46.07 82.46 42.78 81.19C39.49 79.92 35.96 79.32 32.78 78.92C29.61 78.51 26.79 78.57 23.72 78.76C20.64 78.95 17.14 79.64 14.33 80.06C11.52 80.48 9.47 80.96 6.85 81.27C4.23 81.58 1.17 81.81-1.41 81.9C-4 82-6.32 82.06-8.67 81.83C-11.03 81.6-13.66 81.25-15.54 80.52C-17.43 79.8-19.06 78.56-20 77.49C-20.95 76.42-21.42 75.43-21.2 74.11C-20.97 72.8-20.05 71.19-18.65 69.58C-17.24 67.97-14.99 66.18-12.78 64.46C-10.57 62.74-7.66 61.28-5.39 59.27C-3.13 57.26-0.85 55.29 0.8 52.41C2.45 49.53 3.88 43.74 4.5 42Z"/>
+    <path d="M0 15V10L-2.5 7M0 10L2.5 7"/>
+    <path class="fine" d="M-21.04 83.85C-20.64 84.09-19.61 84.82-18.61 85.28C-17.6 85.74-16.09 86.29-15.02 86.62C-13.95 86.94-13.3 87.06-12.18 87.25C-11.06 87.43-9.43 87.62-8.29 87.73C-7.15 87.84-5.83 87.88-5.34 87.91M12.38 86.91C13.03 86.81 15.15 86.48 16.29 86.31C17.43 86.14 18.08 86.03 19.22 85.88C20.36 85.74 21.99 85.55 23.14 85.45C24.28 85.35 24.94 85.31 26.08 85.3C27.22 85.29 29.34 85.39 30 85.41M41.45 87.94C42.04 88.2 43.98 89.02 44.96 89.54C45.95 90.07 46.51 90.4 47.34 91.09C48.17 91.77 49.22 92.71 49.93 93.67C50.64 94.63 51.22 95.72 51.59 96.83C51.96 97.95 52.06 99.77 52.16 100.36M41.99 113.69C41.54 113.88 40.37 114.44 39.3 114.84C38.22 115.24 36.67 115.75 35.57 116.08C34.47 116.42 33.83 116.58 32.71 116.83C31.59 117.08 29.98 117.4 28.85 117.59C27.71 117.79 26.41 117.92 25.92 117.99M13.1 118.33C12.6 118.31 11.29 118.27 10.13 118.24C8.98 118.2 7.33 118.14 6.18 118.1C5.02 118.07 4.37 118.04 3.21 118.02C2.06 118.01 0.41 117.99-0.74 117.99C-1.9 117.99-3.21 118.02-3.71 118.02M-21.47 119.16C-21.96 119.21-23.27 119.34-24.41 119.5C-25.56 119.66-27.18 119.9-28.32 120.1C-29.45 120.3-30.1 120.42-31.21 120.7C-32.32 120.97-33.9 121.4-34.99 121.75C-36.07 122.1-37.27 122.62-37.73 122.79M-47.55 130.19C-47.82 130.73-48.81 132.3-49.15 133.41C-49.49 134.52-49.65 135.72-49.59 136.87C-49.53 138.02-49.23 139.22-48.78 140.31C-48.34 141.41-47.55 142.59-46.92 143.45C-46.29 144.32-45.31 145.15-44.99 145.49M-27.81 150.77C-27.31 150.78-26 150.84-24.85 150.86C-23.69 150.89-22.04 150.91-20.89 150.92C-19.74 150.94-18.91 150.94-17.92 150.94C-16.93 150.95-16.11 150.96-14.95 150.95C-13.8 150.95-11.66 150.94-11 150.93"/>
+    <g class="solid">
+      <path d="M-7.5 27Q-6 22.5-3.5 23Q-4 26.5-7.5 27ZM7.5 27Q6 22.5 3.5 23Q4 26.5 7.5 27Z"/>
+      <path d="M0 30Q0.56 33.44 4 34Q0.56 34.56 0 38Q-0.56 34.56 -4 34Q-0.56 33.44 0 30ZM3.54 83.23Q4.19 87.19 8.14 87.83Q4.19 88.48 3.54 92.43Q2.9 88.48 -1.06 87.83Q2.9 87.19 3.54 83.23ZM48.92 104.11Q49.56 108.06 53.52 108.71Q49.56 109.35 48.92 113.31Q48.27 109.35 44.32 108.71Q48.27 108.06 48.92 104.11ZM-12.6 113.83Q-11.96 117.79 -8 118.43Q-11.96 119.07 -12.6 123.03Q-13.24 119.07 -17.2 118.43Q-13.24 117.79 -12.6 113.83ZM-37.48 145.85Q-36.98 148.94 -33.88 149.45Q-36.98 149.95 -37.48 153.05Q-37.98 149.95 -41.08 149.45Q-37.98 148.94 -37.48 145.85ZM-72 89Q-71.02 95.02 -65 96Q-71.02 96.98 -72 103Q-72.98 96.98 -79 96Q-72.98 95.02 -72 89ZM74 133Q74.98 139.02 81 140Q74.98 140.98 74 147Q73.02 140.98 67 140Q73.02 139.02 74 133ZM70 62Q70.56 65.44 74 66Q70.56 66.56 70 70Q69.44 66.56 66 66Q69.44 65.44 70 62ZM-56 172Q-55.44 175.44 -52 176Q-55.44 176.56 -56 180Q-56.56 176.56 -60 176Q-56.56 175.44 -56 172Z"/>
+      <circle cx="-26.26" cy="73.24" r="1.3"/><circle cx="-25.29" cy="79.12" r="1.3"/><circle cx="35.82" cy="86.27" r="1.3"/><circle cx="20.02" cy="118.37" r="1.3"/><circle cx="-43.6" cy="126.17" r="1.3"/><circle cx="-5.07" cy="150.79" r="0.9"/><circle cx="6.77" cy="150.75" r="0.9"/><circle cx="18.92" cy="153.94" r="0.9"/><circle cx="0" cy="-16.5" r="1.2"/><circle cx="22.25" cy="-10.54" r="1.2"/><circle cx="38.54" cy="5.75" r="1.2"/><circle cx="44.5" cy="28" r="1.2"/><circle cx="38.54" cy="50.25" r="1.2"/><circle cx="-38.54" cy="50.25" r="1.2"/><circle cx="-44.5" cy="28" r="1.2"/><circle cx="-38.54" cy="5.75" r="1.2"/><circle cx="-22.25" cy="-10.54" r="1.2"/><circle cx="-82" cy="112" r="1.2"/><circle cx="84" cy="122" r="1.2"/><circle cx="58" cy="176" r="1.2"/><circle cx="-70" cy="70" r="1.2"/><circle cx="-34" cy="196" r="1.2"/><circle cx="38" cy="198" r="1.2"/>
+    </g>
+    </g>
+  </svg>
+</main>
+
+<main id="draw-view" hidden>
   <header>
-    <h1>Three Card Tarot Spread</h1>
+    <h1 id="spread-title" tabindex="-1">Three Card Tarot Spread</h1>
     <p class="status" id="status" role="status">See what the cards have in store for you</p>
   </header>
 
-  <section class="spread" aria-label="Your spread">
-    <div class="position">
-      <h2>You Now</h2><small>Where you stand</small>
-      <button class="card" disabled aria-expanded="false" aria-controls="meaning">Not drawn yet</button>
-    </div>
-    <div class="position">
-      <h2>The Lesson</h2><small>What you’re learning</small>
-      <button class="card" disabled aria-expanded="false" aria-controls="meaning">Not drawn yet</button>
-    </div>
-    <div class="position">
-      <h2>Next Action</h2><small>Your best next step</small>
-      <button class="card" disabled aria-expanded="false" aria-controls="meaning">Not drawn yet</button>
-    </div>
-  </section>
+  <!-- Filled in by the script, from the SPREADS list -->
+  <section class="spread" id="spread" aria-label="Your spread"></section>
 
   <!-- Hidden until someone taps a card -->
   <section class="panel" id="meaning" aria-live="polite" hidden>
@@ -175,6 +376,8 @@
   <section class="panel" id="overview" aria-labelledby="overview-title" hidden>
     <h2 id="overview-title">Your Reading</h2>
     <p id="overview-text"></p>
+    <button class="button outline" id="save">Save this reading</button>
+    <p class="status" id="save-status" role="status"></p>
   </section>
 
   <button class="button" id="draw">Draw three cards</button>
@@ -182,10 +385,114 @@
   <button class="text-button" id="reset" hidden>Reset</button>
 </main>
 
+<!-- The spreads page also takes the place of the spread while it is open -->
+<main id="spreads-view" hidden>
+  <header>
+    <h1 tabindex="-1">Spreads</h1>
+    <p class="status">Choose a spread for your reading</p>
+  </header>
+  <div class="log-list" id="spreads-list"></div>
+</main>
+
+<!-- The library: every card, with a search box -->
+<main id="index-view" hidden>
+  <header>
+    <h1 tabindex="-1">Library</h1>
+    <p class="status" id="index-status" role="status"></p>
+  </header>
+  <input class="search" id="search" type="search" aria-label="Search the cards" placeholder="Name, suit, or meaning" autocomplete="off">
+  <!-- Filled in by the script, from the CARD_GROUPS list -->
+  <div class="filters" id="filters" role="group" aria-label="Show only"></div>
+  <button class="button outline" id="retry-index" hidden>Try again</button>
+  <div class="index-list" id="index-list"></div>
+</main>
+
+<!-- One card from the library -->
+<main id="card-view" hidden>
+  <header>
+    <h1 id="card-name" tabindex="-1"></h1>
+    <p class="status" id="card-group"></p>
+  </header>
+  <div class="card-art" id="card-art"></div>
+  <section class="panel">
+    <h2>Upright</h2>
+    <p class="theme" id="card-theme-up"></p>
+    <p id="card-up"></p>
+  </section>
+  <section class="panel">
+    <h2>Reversed</h2>
+    <p class="theme" id="card-theme-rev"></p>
+    <p id="card-rev"></p>
+  </section>
+  <section class="panel" id="card-picture-box">
+    <h2>In the Picture</h2>
+    <p id="card-picture"></p>
+  </section>
+  <section class="panel">
+    <h2 id="card-group-title"></h2>
+    <p id="card-group-text"></p>
+  </section>
+  <p class="status">The longer descriptions come from A. E. Waite’s <cite>The Pictorial Key to the Tarot</cite>, written over a century ago, so some of the language is old-fashioned.</p>
+  <button class="button" id="close-card">Back to the Library</button>
+</main>
+
+<!-- The journal takes the place of the spread while it is open -->
+<main id="log-view" hidden>
+  <header>
+    <h1 id="log-title" tabindex="-1">Journal</h1>
+    <p class="status" id="log-status" role="status"></p>
+  </header>
+  <div class="log-list" id="log-list"></div>
+</main>
+
 <script>
 // ---------- 1. THE ADDRESS ----------
-// The same URL you pasted into Chrome.
-const API_URL = 'https://tarotapi.dev/api/v1/cards/random?n=3';
+const ALL_CARDS_URL = 'https://tarotapi.dev/api/v1/cards';   // the whole deck, for the library
+// The number of cards to draw goes on the end.
+const API_URL = 'https://tarotapi.dev/api/v1/cards/random?n=';
+
+// Every spread the app offers. To add one, copy a block and change its words.
+// Each position is one card: its title, then the small line under it.
+// "overview" is the function that writes its summary (see "THE OVERVIEW").
+// "layout" is only needed for a spread that isn't one card on top and the rest below.
+const SPREADS = {
+  one: {
+    name: 'One Card',
+    description: 'A quick message for right now',
+    drawLabel: 'Reveal card',
+    overview: writeOverview,
+    positions: [
+      { title: 'Your Card', hint: 'A message for you' }
+    ]
+  },
+  three: {
+    name: 'Three Card',
+    description: 'You now, the lesson, and your next action',
+    drawLabel: 'Reveal cards',
+    overview: writeOverview,
+    positions: [
+      { title: 'You Now',     hint: 'Where you stand' },
+      { title: 'The Lesson',  hint: 'What you’re learning' },
+      { title: 'Next Action', hint: 'Your best next step' }
+    ]
+  },
+  relationship: {
+    name: 'Relationship',
+    description: 'How you see each other, what you each want, and where it’s going',
+    drawLabel: 'Reveal cards',
+    overview: writeRelationshipOverview,
+    layout: 'pairs',
+    // "You" is the person asking. Each pair is one row: you on the left, them on the right.
+    positions: [
+      { title: 'Your View',     hint: 'How you see them' },
+      { title: 'Their View',    hint: 'How they see you' },
+      { title: 'Your Hope',     hint: 'What you want' },
+      { title: 'Their Hope',    hint: 'What they want' },
+      { title: 'Your Path',     hint: 'Where you see it going' },
+      { title: 'Their Path',    hint: 'Where they see it going' }
+    ]
+  }
+};
 
 // How often a card lands upside down: 0 is never, 0.5 is half the time, 1 is always.
 const REVERSED_CHANCE = 0.1;
@@ -200,28 +507,58 @@ const ART_NAMES = {
 const drawButton   = document.querySelector('#draw');
 const resetButton  = document.querySelector('#reset');
 const statusText   = document.querySelector('#status');
-const cardButtons  = document.querySelectorAll('.card');
+const spreadTitle  = document.querySelector('#spread-title');
+const spreadBox    = document.querySelector('#spread');
 const meaningBox   = document.querySelector('#meaning');
 const meaningTitle = document.querySelector('#meaning-title');
 const meaningText  = document.querySelector('#meaning-text');
 const overviewBox  = document.querySelector('#overview');
 const overviewText = document.querySelector('#overview-text');
+const saveButton   = document.querySelector('#save');
+const saveStatus   = document.querySelector('#save-status');
+const welcomeView  = document.querySelector('#welcome-view');
+const homeButton   = document.querySelector('#home');
+const beginButton  = document.querySelector('#begin');
+const drawView     = document.querySelector('#draw-view');
+const spreadsView  = document.querySelector('#spreads-view');
+const spreadsList  = document.querySelector('#spreads-list');
+const openSpreadsButton  = document.querySelector('#open-spreads');
+const indexView    = document.querySelector('#index-view');
+const indexStatus  = document.querySelector('#index-status');
+const indexList    = document.querySelector('#index-list');
+const searchBox    = document.querySelector('#search');
+const filterBox    = document.querySelector('#filters');
+const retryIndexButton = document.querySelector('#retry-index');
+const openIndexButton  = document.querySelector('#open-index');
+const cardView     = document.querySelector('#card-view');
+const closeCardButton  = document.querySelector('#close-card');
+const logView      = document.querySelector('#log-view');
+const logStatus    = document.querySelector('#log-status');
+const logList      = document.querySelector('#log-list');
+const menu         = document.querySelector('#menu');
+const menuToggle   = document.querySelector('#menu-toggle');
+const menuList     = document.querySelector('#menu-list');
+const openLogButton  = document.querySelector('#open-log');
 
 // Remember the starting text so Reset can put it back.
 const START_STATUS = statusText.textContent;
-const START_DRAW   = drawButton.textContent;
-const START_CARD   = cardButtons[0].textContent;
+const START_SAVE   = saveButton.textContent;
+
+let currentSpread = SPREADS.three;   // the spread that is selected when the app opens
+let cardButtons = [];                // one button per card in that spread
+let currentCards = null;             // the cards on the table, ready to be saved
 
 
 // ---------- 2. THE REQUEST ----------
 async function drawCards() {
   drawButton.disabled = true;
   resetButton.disabled = true;
-  showStatus('Drawing your cards…');
+  showStatus('Drawing…');
+  const table = cardButtons;         // so we notice if the spread changes while we wait
 
   try {
     // fetch() sends a GET request. "await" means: pause here until the API answers.
-    const response = await fetch(API_URL);
+    const response = await fetch(API_URL + table.length);
 
     // response.ok is true for success codes such as 200, and false for 404 or 500.
     if (!response.ok) throw new Error('Status code ' + response.status);
@@ -231,11 +568,13 @@ async function drawCards() {
     const data = await response.json();
     console.log('The API sent back:', data);
 
-    showCards(data.cards);
-    showStatus('Your reading is below. Tap a card for its full meaning.');
+    if (table === cardButtons) await showCards(data.cards);
+    if (table === cardButtons) {
+      showStatus('Your reading is below. Tap a card for its full meaning.');
+    }
   } catch (error) {
     console.error(error);
-    showStatus('We couldn’t reach the deck. Please try again.', true);
+    if (table === cardButtons) showStatus('We couldn’t reach the deck. Please try again.', true);
   }
 
   drawButton.disabled = false;
@@ -250,51 +589,114 @@ function showStatus(message, isError = false) {
   statusText.classList.toggle('error', isError);
 }
 
+// How long to wait between cards, and for a card to finish turning, in milliseconds.
+const REVEAL_GAP = 600;
+const FLIP_TIME = 700;     // matches the .flip transition in the styles
+
+function prefersLessMotion() {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Waits, or carries on at once for people who have asked for reduced motion.
+function pause(time) {
+  return new Promise(done => setTimeout(done, prefersLessMotion() ? 0 : time));
+}
+
 // Your design decision: the name goes on the card...
-function showCards(cards) {
+async function showCards(cards) {
+  const table = cardButtons;
   meaningBox.hidden = true;
+  overviewBox.hidden = true;
+  currentCards = null;
 
-  cards.forEach((card, i) => {
-    const button = cardButtons[i];
+  // Drawing again: turn the old cards face down before changing them.
+  if (table[0].classList.contains('revealed')) {
+    table.forEach(turnFaceDown);
+    await pause(FLIP_TIME);
+    if (table !== cardButtons) return;
+  }
+
+  // The API doesn't pick a direction, so we decide here, once per drawn card.
+  cards.forEach(card => {
     card.name = ART_NAMES[card.name_short] || card.name;
-
-    // The API doesn't pick a direction, so we decide here, once per drawn card.
-    const isReversed = Math.random() < REVERSED_CHANCE;
-
-    card.isReversed = isReversed;                   // remembered for the overview
-    button.classList.toggle('reversed', isReversed);
-    button.innerHTML = cardArt(card.name_short);    // <-- the "name_short" field
-    button.append(card.name);                       // <-- the "name" field
-    if (isReversed) {
-      button.insertAdjacentHTML('beforeend', ' <span class="orientation">Reversed</span>');
-    }
-    button.disabled = false;
-    button.setAttribute('aria-expanded', 'false');
-    button.onclick = () => toggleMeaning(button, card, isReversed);
+    card.isReversed = Math.random() < REVERSED_CHANCE;
   });
 
-  overviewText.textContent = writeOverview(cards);
+  // Turn the cards over one by one. Stop if someone has moved to another spread.
+  showStatus(cards.length === 1 ? 'Revealing your card…' : 'Revealing your cards…');
+  for (const [i, card] of cards.entries()) {
+    await turnFaceUp(table[i], card);
+    if (table !== cardButtons) return;
+    await pause(i < cards.length - 1 ? REVEAL_GAP : FLIP_TIME);
+    if (table !== cardButtons) return;
+  }
+
+  overviewText.textContent = currentSpread.overview(cards);
   overviewBox.hidden = false;
+  currentCards = cards;
+  saveButton.disabled = false;
+  saveButton.textContent = START_SAVE;
+  saveStatus.textContent = '';
   drawButton.textContent = 'Draw again';
   resetButton.hidden = false;
 }
 
-// Puts the page back to how it looked before the first draw.
-function resetSpread() {
-  cardButtons.forEach(button => {
-    button.textContent = START_CARD;
-    button.disabled = true;
-    button.classList.remove('reversed');
-    button.setAttribute('aria-expanded', 'false');
-    button.onclick = null;
-  });
+async function turnFaceUp(button, card) {
+  button.classList.toggle('reversed', card.isReversed);
+  button.querySelector('.front').innerHTML = cardArt(card.name_short);   // <-- the "name_short" field
+  const caption = button.querySelector('.caption');
+  caption.textContent = card.name;                                       // <-- the "name" field
+  if (card.isReversed) {
+    caption.insertAdjacentHTML('beforeend', ' <span class="orientation">Reversed</span>');
+  }
+
+  // Wait for the picture, so the card never turns over blank, but not forever.
+  const picture = button.querySelector('img').decode().catch(() => {});
+  await Promise.race([picture, new Promise(done => setTimeout(done, 3000))]);
+
+  button.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  button.classList.add('revealed');
+  button.removeAttribute('aria-label');
+  button.disabled = false;
+  button.onclick = () => toggleMeaning(button, card, card.isReversed);
+}
+
+function turnFaceDown(button) {
+  button.classList.remove('revealed');
+  button.disabled = true;
+  button.setAttribute('aria-label', 'Face-down card');
+  button.setAttribute('aria-expanded', 'false');
+  button.onclick = null;
+}
+
+// Lays out face-down cards for the current spread, as before the first draw.
+function clearSpread() {
+  spreadTitle.textContent = currentSpread.name + ' Tarot Spread';
+  spreadBox.className = 'spread ' + (currentSpread.layout || '');
+  spreadBox.innerHTML = currentSpread.positions.map(position => `
+    <div class="position">
+      <h2>${position.title}</h2><small>${position.hint}</small>
+      <button class="card" disabled aria-label="Face-down card" aria-expanded="false" aria-controls="meaning">
+        <span class="flip">
+          <span class="face back"><svg aria-hidden="true"><use href="#card-back-art"/></svg></span>
+          <span class="face front"></span>
+        </span>
+        <span class="caption"></span>
+      </button>
+    </div>`).join('');
+  cardButtons = spreadBox.querySelectorAll('.card');
+
+  currentCards = null;
   meaningBox.hidden = true;
   overviewBox.hidden = true;
-  showStatus(START_STATUS);
-  drawButton.textContent = START_DRAW;
-
-  drawButton.focus();          // keeps keyboard users in place when Reset disappears
   resetButton.hidden = true;
+  showStatus(START_STATUS);
+  drawButton.textContent = currentSpread.drawLabel;
+}
+
+function resetSpread() {
+  clearSpread();
+  drawButton.focus();          // keeps keyboard users in place when Reset disappears
 }
 
 // ...and the meaning waits for a tap.
@@ -312,15 +714,15 @@ function toggleMeaning(button, card, isReversed) {
   meaningText.textContent = isReversed ? card.meaning_rev : card.meaning_up;
   meaningBox.hidden = false;
   // Skip the scrolling animation for people who have asked for reduced motion.
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  meaningBox.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  meaningBox.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'nearest' });
 }
 
 
 // ---------- 4. THE OVERVIEW ----------
-// The overview is one sentence, built from one short phrase per card:
+// For one and three cards, the overview is one sentence, built from one short phrase per card:
 //   "[You Now] while [The Lesson], and [Next Action]."
 // Each card has an upright line and a reversed line, with a phrase for each position.
+// A one card spread uses all three phrases from its single card.
 // To keep the sentence flowing, leave out commas, full stops, and starting capitals.
 const CARD_PHRASES = {
   ar00: { upright:  ["stay open to adventure", "you learn to trust the leap", "say yes to something new"],
@@ -486,12 +888,450 @@ const CARD_PHRASES = {
 };
 
 function writeOverview(cards) {
-  const [now, lesson, next] = cards.map((card, position) => {
+  const [now, lesson, next] = [0, 1, 2].map(position => {
+    const card = cards[position] || cards[0];
     const phrases = CARD_PHRASES[card.name_short];
     return (card.isReversed ? phrases.reversed : phrases.upright)[position];
   });
   return `${now[0].toUpperCase()}${now.slice(1)} while ${lesson}, and ${next}.`;
 }
+
+// The relationship spread has two people in it, so it needs its own words.
+// Each card has one short theme, which has to fit after "in the light of",
+// "centers on", and "moving toward". Leave out commas, full stops, and starting capitals.
+const RELATIONSHIP_THEMES = {
+  ar00: { upright: "a sense of adventure", reversed: "a more careful pace" },
+  ar01: { upright: "confidence and charm", reversed: "confidence that is still growing" },
+  ar02: { upright: "quiet intuition", reversed: "feelings that need a voice" },
+  ar03: { upright: "warmth and care", reversed: "care that flows both ways" },
+  ar04: { upright: "steadiness and protection", reversed: "a softer kind of strength" },
+  ar05: { upright: "shared values", reversed: "the freedom to do things differently" },
+  ar06: { upright: "true connection", reversed: "an honest look at what fits" },
+  ar07: { upright: "drive and determination", reversed: "a gentler way to disagree" },
+  ar08: { upright: "gentle courage", reversed: "tenderness toward old doubts" },
+  ar09: { upright: "thoughtful solitude", reversed: "a way out of loneliness" },
+  ar10: { upright: "a lucky turn", reversed: "contentment with what is already here" },
+  ar11: { upright: "honesty and fairness", reversed: "a kinder way of judging" },
+  ar12: { upright: "a new point of view", reversed: "a fairer share of give and take" },
+  ar13: { upright: "a deep change", reversed: "a slow letting go" },
+  ar14: { upright: "balance and patience", reversed: "a search for balance" },
+  ar15: { upright: "a powerful pull", reversed: "freedom from an old pattern" },
+  ar16: { upright: "a sudden shake-up", reversed: "a change that has been put off" },
+  ar17: { upright: "hope and healing", reversed: "hope that needs tending" },
+  ar18: { upright: "mystery and mixed signals", reversed: "a clearing of the fog" },
+  ar19: { upright: "joy and openness", reversed: "small moments of happiness" },
+  ar20: { upright: "a fresh start", reversed: "a decision that takes time" },
+  ar21: { upright: "a sense of completeness", reversed: "some unfinished business" },
+  waac: { upright: "a new spark", reversed: "a spark that is slow to catch" },
+  wa02: { upright: "big plans", reversed: "openness to surprise" },
+  wa03: { upright: "a shared horizon", reversed: "an end to old troubles" },
+  wa04: { upright: "a happy home", reversed: "quiet everyday happiness" },
+  wa05: { upright: "playful friction", reversed: "an end to bickering" },
+  wa06: { upright: "pride and admiration", reversed: "recognition that takes patience" },
+  wa07: { upright: "the courage to stand firm", reversed: "a choice between holding on and giving way" },
+  wa08: { upright: "fast momentum", reversed: "a calmer pace" },
+  wa09: { upright: "resilience", reversed: "a place to lay down old defenses" },
+  wa10: { upright: "a heavy sense of duty", reversed: "a lighter load" },
+  wapa: { upright: "excitement and curiosity", reversed: "clearer news" },
+  wakn: { upright: "a passionate leap", reversed: "a rift that needs mending" },
+  waqu: { upright: "radiant warmth", reversed: "warmth without resentment" },
+  waki: { upright: "honest leadership", reversed: "gentler expectations" },
+  cuac: { upright: "an open heart", reversed: "a heart learning to trust again" },
+  cu02: { upright: "mutual affection", reversed: "a better understanding of each other" },
+  cu03: { upright: "friendship and celebration", reversed: "fun with a little more balance" },
+  cu04: { upright: "a quiet restlessness", reversed: "a reawakening" },
+  cu05: { upright: "an old hurt", reversed: "a mending heart" },
+  cu06: { upright: "sweet memories", reversed: "the future rather than the past" },
+  cu07: { upright: "dreams and daydreams", reversed: "a clear choice" },
+  cu08: { upright: "a search for something deeper", reversed: "a reason to stay" },
+  cu09: { upright: "a wish come true", reversed: "satisfaction that feels real" },
+  cu10: { upright: "lasting happiness together", reversed: "harmony that takes honesty" },
+  cupa: { upright: "sweetness and wonder", reversed: "a crush that needs time" },
+  cukn: { upright: "romance", reversed: "words that match actions" },
+  cuqu: { upright: "deep compassion", reversed: "loving boundaries" },
+  cuki: { upright: "calm devotion", reversed: "trust that has to be earned" },
+  swac: { upright: "clear truth", reversed: "gentler words" },
+  sw02: { upright: "a careful truce", reversed: "a truth that is ready to surface" },
+  sw03: { upright: "a tender heartache", reversed: "healing after confusion" },
+  sw04: { upright: "rest and breathing room", reversed: "a careful return" },
+  sw05: { upright: "a clash of wills", reversed: "forgiveness" },
+  sw06: { upright: "calmer waters", reversed: "something that needs to be said" },
+  sw07: { upright: "guarded plans", reversed: "good advice" },
+  sw08: { upright: "a feeling of being stuck", reversed: "a release from pressure" },
+  sw09: { upright: "worry and overthinking", reversed: "relief from old fears" },
+  sw10: { upright: "a painful ending", reversed: "a recovery" },
+  swpa: { upright: "watchful curiosity", reversed: "readiness for surprises" },
+  swkn: { upright: "boldness", reversed: "a pause before rushing in" },
+  swqu: { upright: "hard-won wisdom", reversed: "a softening of old bitterness" },
+  swki: { upright: "clear judgment", reversed: "kindness over control" },
+  peac: { upright: "a solid new beginning", reversed: "value that money can’t measure" },
+  pe02: { upright: "a playful balancing act", reversed: "a more honest pace" },
+  pe03: { upright: "teamwork", reversed: "care in the small details" },
+  pe04: { upright: "security", reversed: "patience with delays" },
+  pe05: { upright: "a time of need", reversed: "order after a mess" },
+  pe06: { upright: "generosity", reversed: "an end to keeping score" },
+  pe07: { upright: "slow and patient growth", reversed: "worries about what it’s worth" },
+  pe08: { upright: "steady effort", reversed: "a renewed sense of purpose" },
+  pe09: { upright: "independence", reversed: "promises that need keeping" },
+  pe10: { upright: "family and lasting roots", reversed: "a safer bet" },
+  pepa: { upright: "a willingness to learn", reversed: "time that is better spent" },
+  pekn: { upright: "loyalty and reliability", reversed: "motivation that is slow to return" },
+  pequ: { upright: "comfort and nurturing", reversed: "a return to feeling safe" },
+  peki: { upright: "dependable commitment", reversed: "values before success" }
+};
+
+function writeRelationshipOverview(cards) {
+  const [yourView, theirView, yourHope, theirHope, yourPath, theirPath] = cards.map(card => {
+    const theme = RELATIONSHIP_THEMES[card.name_short];
+    return card.isReversed ? theme.reversed : theme.upright;
+  });
+  return `You see them in the light of ${yourView}, while they see you in the light of ${theirView}. ` +
+    `What you want centers on ${yourHope}, and what they want centers on ${theirHope}. ` +
+    `You see this moving toward ${yourPath}, while they see it moving toward ${theirPath}.`;
+}
+
+
+// ---------- 5. THE JOURNAL ----------
+// Saved readings live in this browser's localStorage, as a list with the newest first:
+// [{ savedAt, spread, overview, cards: [{ position, code, name, isReversed, meaning }, ...] }, ...]
+// We store the words too, so an old reading stays the same if the phrases above change.
+// This key keeps the feature's first name, so readings saved before the rename still show up.
+const LOG_KEY = 'tarot-memory-log';
+
+function loadLog() {
+  return JSON.parse(localStorage.getItem(LOG_KEY)) || [];
+}
+
+function storeLog(readings) {
+  localStorage.setItem(LOG_KEY, JSON.stringify(readings));
+}
+
+function saveReading() {
+  const reading = {
+    savedAt: new Date().toISOString(),
+    spread: currentSpread.name,
+    overview: overviewText.textContent,
+    cards: currentCards.map((card, i) => ({
+      position: currentSpread.positions[i].title,
+      code: card.name_short,
+      name: card.name,
+      isReversed: card.isReversed,
+      meaning: card.isReversed ? card.meaning_rev : card.meaning_up
+    }))
+  };
+
+  // Saving can fail if the browser blocks storage or has run out of room.
+  try {
+    storeLog([reading, ...loadLog()]);
+    saveButton.disabled = true;      // so the same reading isn't saved twice
+    saveButton.textContent = 'Saved';
+    saveStatus.classList.remove('error');
+    saveStatus.textContent = 'You can find it in your Journal, in the menu.';
+  } catch (error) {
+    console.error(error);
+    saveStatus.classList.add('error');
+    saveStatus.textContent = 'This browser couldn’t save your reading.';
+  }
+}
+
+function deleteReading(savedAt) {
+  if (!confirm('Delete this reading? This can’t be undone.')) return;
+  try {
+    storeLog(loadLog().filter(reading => reading.savedAt !== savedAt));
+    showLog();
+    logView.querySelector('h1').focus();
+  } catch (error) {
+    console.error(error);
+    logStatus.classList.add('error');
+    logStatus.textContent = 'This browser couldn’t delete that reading.';
+  }
+}
+
+// Fills the log with one panel per saved reading.
+function showLog() {
+  logList.replaceChildren();
+  logStatus.classList.remove('error');
+  try {
+    const readings = loadLog();
+    logList.append(...readings.map(logEntry));
+    logStatus.textContent =
+      readings.length === 0 ? 'No saved readings yet. Reveal your cards, then save your reading.' :
+      readings.length === 1 ? '1 saved reading' : readings.length + ' saved readings';
+  } catch (error) {
+    console.error(error);
+    logStatus.classList.add('error');
+    logStatus.textContent = 'This browser couldn’t open your saved readings.';
+  }
+}
+
+function logEntry(reading) {
+  // Readings saved before there were other spreads don't name theirs: it was three cards.
+  const spreadName = reading.spread || SPREADS.three.name;
+  const entry = document.createElement('details');
+  entry.className = 'panel entry';
+  entry.innerHTML = `
+    <summary><h2></h2><p class="status"></p></summary>
+    <div class="entry-body"><p></p></div>`;
+  entry.querySelector('h2').textContent =
+    new Date(reading.savedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  entry.querySelector('.status').textContent =
+    spreadName + ': ' + reading.cards.map(cardTitle).join(', ');
+
+  const body = entry.querySelector('.entry-body');
+  body.querySelector('p').textContent = reading.overview;
+  reading.cards.forEach((card, i) => {
+    const row = document.createElement('div');
+    row.className = 'entry-card';
+    row.classList.toggle('reversed', card.isReversed);
+    row.innerHTML = cardArt(card.code) + '<div><small class="status"></small><h3></h3><p></p></div>';
+    row.querySelector('small').textContent = card.position || SPREADS.three.positions[i].title;
+    row.querySelector('h3').textContent = cardTitle(card);
+    row.querySelector('p').textContent = card.meaning;
+    body.append(row);
+  });
+
+  const deleteButton = document.createElement('button');
+  deleteButton.className = 'text-button';
+  deleteButton.textContent = 'Delete reading';
+  deleteButton.onclick = () => deleteReading(reading.savedAt);
+  body.append(deleteButton);
+  return entry;
+}
+
+function cardTitle(card) {
+  return card.isReversed ? card.name + ' (Reversed)' : card.name;
+}
+
+function openLog() {
+  showLog();
+  showView(logView);
+}
+
+
+// ---------- 6. THE SPREADS PAGE ----------
+function openSpreads() {
+  spreadsList.replaceChildren(...Object.values(SPREADS).map(spreadOption));
+  showView(spreadsView);
+}
+
+function spreadOption(spread) {
+  const button = document.createElement('button');
+  button.className = 'panel spread-option';
+  if (spread === currentSpread) button.setAttribute('aria-current', 'true');
+  button.innerHTML = `
+    <span class="mini ${spread.layout || ''}" aria-hidden="true">${'<i></i>'.repeat(spread.positions.length)}</span>
+    <span><strong>${spread.name}</strong><span class="status">${spread.description}</span></span>`;
+  button.onclick = () => chooseSpread(spread);
+  return button;
+}
+
+// Choosing the spread you already have keeps its cards on the table.
+function chooseSpread(spread) {
+  if (spread !== currentSpread) {
+    currentSpread = spread;
+    clearSpread();
+  }
+  showView(drawView);
+}
+
+
+// ---------- 7. THE LIBRARY ----------
+// The two letters that start each card's short code say which group it belongs to.
+const CARD_GROUPS = {
+  ar: { name: 'Major Arcana', text: 'The 22 Major Arcana cards stand for life’s big themes and turning points.' },
+  wa: { name: 'Wands',        text: 'Wands are the suit of fire: passion, energy, and creativity.' },
+  cu: { name: 'Cups',         text: 'Cups are the suit of water: feelings, love, and relationships.' },
+  sw: { name: 'Swords',       text: 'Swords are the suit of air: thoughts, truth, and conflict.' },
+  pe: { name: 'Pentacles',    text: 'Pentacles are the suit of earth: work, money, home, and health.' }
+};
+
+let allCards = null;      // the whole deck, fetched once, the first time the library opens
+let currentGroup = null;  // the group chosen with the filter buttons, or null for all
+let indexScroll = 0;      // where the library was when a card was opened
+let openedCard = null;    // the short code of that card
+
+function groupOf(card) {
+  return CARD_GROUPS[card.name_short.slice(0, 2)];
+}
+
+// Makes the filter buttons: All, then one per group.
+function makeFilters() {
+  filterBox.append(...[null, ...Object.values(CARD_GROUPS)].map(group => {
+    const button = document.createElement('button');
+    button.className = 'filter';
+    button.textContent = group ? group.name : 'All';
+    button.onclick = () => chooseGroup(group);
+    return button;
+  }));
+  chooseGroup(null);
+}
+
+function chooseGroup(group) {
+  currentGroup = group;
+  const name = group ? group.name : 'All';
+  filterBox.querySelectorAll('button').forEach(button =>
+    button.setAttribute('aria-pressed', button.textContent === name));
+  if (allCards) showIndex();
+}
+
+function openIndex() {
+  searchBox.value = '';
+  chooseGroup(null);
+  showView(indexView);
+  if (!allCards) loadIndex();
+}
+
+async function loadIndex() {
+  retryIndexButton.hidden = true;
+  searchBox.disabled = true;
+  indexStatus.classList.remove('error');
+  indexStatus.textContent = 'Loading the cards…';
+  try {
+    const response = await fetch(ALL_CARDS_URL);
+    if (!response.ok) throw new Error('Status code ' + response.status);
+    const data = await response.json();
+    allCards = prepareCards(data.cards);
+    searchBox.disabled = false;
+    showIndex();
+  } catch (error) {
+    console.error(error);
+    indexStatus.classList.add('error');
+    indexStatus.textContent = 'We couldn’t load the cards. Please try again.';
+    retryIndexButton.hidden = false;
+  }
+}
+
+// Puts the deck in order and lists the words that searching looks through.
+function prepareCards(cards) {
+  const order = Object.keys(CARD_PHRASES);
+  cards.sort((a, b) => order.indexOf(a.name_short) - order.indexOf(b.name_short));
+  cards.forEach(card => {
+    const apiName = card.name;               // still searchable: "Fortitude" finds Strength
+    const themes = RELATIONSHIP_THEMES[card.name_short];
+    card.name = ART_NAMES[card.name_short] || card.name;
+    card.nameWords = toWords([card.name, apiName, card.value_int, groupOf(card).name].join(' '));
+    card.meaningWords = toWords([card.meaning_up, card.meaning_rev, themes.upright, themes.reversed].join(' '));
+  });
+  return cards;
+}
+
+function toWords(text) {
+  return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+}
+
+// Every word typed has to start a word on the card, so "lov" finds love and lovers.
+// Numbers have to match exactly, so "1" doesn't find 10.
+function matches(cardWords, typedWords) {
+  return typedWords.every(typed =>
+    cardWords.some(word => /^\d+$/.test(typed) ? word === typed : word.startsWith(typed)));
+}
+
+function showIndex() {
+  const typed = toWords(searchBox.value);
+  const cards = allCards.filter(card => !currentGroup || groupOf(card) === currentGroup);
+  let sections, count = cards.length;
+
+  if (typed.length === 0) {
+    sections = Object.values(CARD_GROUPS).map(group =>
+      ({ title: group.name, text: group.text, cards: cards.filter(card => groupOf(card) === group) }));
+  } else {
+    const byName = cards.filter(card => matches(card.nameWords, typed));
+    const byMeaning = cards.filter(card => !byName.includes(card) && matches(card.meaningWords, typed));
+    sections = [{ title: 'Matching cards', cards: byName }, { title: 'Mentioned in the meaning', cards: byMeaning }];
+    count = byName.length + byMeaning.length;
+  }
+
+  indexList.replaceChildren(...sections.filter(section => section.cards.length > 0).map(indexSection));
+  indexStatus.textContent =
+    count === 0 && currentGroup ? `No cards in ${currentGroup.name} match that. Choose All to search the whole deck.` :
+    count === 0 ? 'No cards match that. Try a name, a suit, or a word like “hope”.' :
+    count === 1 ? '1 card' : count + ' cards';
+}
+
+function indexSection({ title, text, cards }) {
+  const section = document.createElement('section');
+  section.innerHTML = `<h2>${title}</h2>${text ? `<p class="status">${text}</p>` : ''}<div class="index-grid"></div>`;
+  section.querySelector('.index-grid').append(...cards.map(card => {
+    const button = document.createElement('button');
+    button.className = 'index-card';
+    button.dataset.code = card.name_short;
+    button.innerHTML = cardArt(card.name_short).replace('<img ', '<img loading="lazy" ');
+    button.append(card.name);
+    button.onclick = () => openCard(card);
+    return button;
+  }));
+  return section;
+}
+
+function openCard(card) {
+  const group = groupOf(card);
+  const themes = RELATIONSHIP_THEMES[card.name_short];
+  const fill = (id, text) => { document.querySelector(id).textContent = text; };
+  const capital = text => text[0].toUpperCase() + text.slice(1);
+
+  fill('#card-name', card.name);
+  fill('#card-group', card.type === 'major' ? group.name + ', number ' + card.value_int : 'Suit of ' + group.name);
+  document.querySelector('#card-art').innerHTML = cardArt(card.name_short);
+  fill('#card-theme-up', capital(themes.upright));
+  fill('#card-up', tidyText(card.meaning_up));
+  fill('#card-theme-rev', capital(themes.reversed));
+  fill('#card-rev', tidyText(card.meaning_rev));
+  const picture = tidyText(card.desc);
+  fill('#card-picture', picture);
+  document.querySelector('#card-picture-box').hidden = !picture;
+  fill('#card-group-title', 'About the ' + group.name);
+  fill('#card-group-text', group.text);
+
+  indexScroll = scrollY;
+  openedCard = card.name_short;
+  showView(cardView);
+}
+
+// Some of the API's text stops partway through a sentence, so this drops the unfinished end.
+function tidyText(text) {
+  const clean = text.trim().replace(/--/g, '—').replace(/ +([.,;:])/g, '$1').replace(/,$/, '.');
+  if (/[.!?]["')\]]*$/.test(clean)) return clean;
+  const finished = clean.match(/^[\s\S]*[.!?]["')\]]*(?=\s)/);
+  return finished ? finished[0] : '';
+}
+
+// Goes back to the same search and the same place in the list.
+function closeCard() {
+  showView(indexView);
+  scrollTo(0, indexScroll);
+  indexList.querySelector(`[data-code="${openedCard}"]`).focus({ preventScroll: true });
+}
+
+
+// ---------- 8. MOVING BETWEEN PAGES ----------
+// Shows one page and hides the others. The spread is only hidden, so its cards stay put.
+function showView(view) {
+  setMenu(false);
+  [welcomeView, drawView, spreadsView, indexView, cardView, logView].forEach(v => { v.hidden = v !== view; });
+  homeButton.hidden = view === welcomeView;
+  scrollTo(0, 0);
+  view.querySelector('h1').focus();   // tells screen readers which page this is
+}
+
+function setMenu(isOpen) {
+  menuList.hidden = !isOpen;
+  menuToggle.setAttribute('aria-expanded', isOpen);
+}
+
+menuToggle.addEventListener('click', () => setMenu(menuList.hidden));
+
+// The menu also closes with Escape, a tap anywhere else, or tabbing past it.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || menuList.hidden) return;
+  setMenu(false);
+  menuToggle.focus();
+});
+document.addEventListener('click', event => {
+  if (!menu.contains(event.target)) setMenu(false);
+});
+menu.addEventListener('focusout', event => {
+  if (event.relatedTarget && !menu.contains(event.relatedTarget)) setMenu(false);
+});
 
 
 // ---------- Card art ----------
@@ -506,6 +1346,20 @@ function cardArt(code) {
 
 drawButton.addEventListener('click', drawCards);
 resetButton.addEventListener('click', resetSpread);
+saveButton.addEventListener('click', saveReading);
+openLogButton.addEventListener('click', openLog);
+openSpreadsButton.addEventListener('click', openSpreads);
+homeButton.addEventListener('click', () => showView(welcomeView));
+beginButton.addEventListener('click', openSpreads);
+document.querySelector('#begin-library').addEventListener('click', openIndex);
+document.querySelector('#begin-journal').addEventListener('click', openLog);
+openIndexButton.addEventListener('click', openIndex);
+retryIndexButton.addEventListener('click', loadIndex);
+searchBox.addEventListener('input', showIndex);
+closeCardButton.addEventListener('click', closeCard);
+
+makeFilters();
+clearSpread();   // lay out the first spread
 </script>
 </body>
 </html>
